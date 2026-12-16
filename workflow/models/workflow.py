@@ -1,6 +1,12 @@
 from django.db import models
 
 
+class WorkflowState(models.TextChoices):
+    DRAFT = "draft", "Draft"
+    PUBLISHED = "published", "Published"
+    ARCHIVED = "archived", "Archived"
+
+
 class ApprovelWorkflow(models.Model):
     request_type = models.ForeignKey(
         "requests.RequestType",
@@ -10,19 +16,42 @@ class ApprovelWorkflow(models.Model):
     initial_status = models.ForeignKey(
         "requests.RequestStatus", on_delete=models.CASCADE
     )
+    version = models.PositiveIntegerField(default=1)
+    state = models.CharField(
+        max_length=20,
+        choices=WorkflowState.choices,
+        default=WorkflowState.DRAFT,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["request_type", "initial_status"],
-                name="unique_request_type_initial_status",
-            )
+                fields=["request_type", "version"],
+                name="unique_request_type_version",
+            ),
+            models.UniqueConstraint(
+                fields=["request_type"],
+                condition=models.Q(state=WorkflowState.PUBLISHED),
+                name="unique_published_workflow_per_request_type",
+            ),
+            models.UniqueConstraint(
+                fields=["request_type"],
+                condition=models.Q(state=WorkflowState.DRAFT),
+                name="unique_draft_workflow_per_request_type",
+            ),
         ]
 
+    @property
+    def is_draft(self) -> bool:
+        return self.state == WorkflowState.DRAFT
+
     def __str__(self):
-        return f"{self.request_type.name_en} - {self.initial_status.name_en}"
+        return (
+            f"{self.request_type.name_en} v{self.version} ({self.state}) "
+            f"- {self.initial_status.name_en}"
+        )
 
 
 class Action(models.Model):

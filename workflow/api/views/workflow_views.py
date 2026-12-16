@@ -26,7 +26,12 @@ class GetWorkflowView(RetrieveAPIView):
                 {"message": "Request type is required"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        workflow = ApprovalWorkflowService().get_workflow_for_request_type(request_type)
+        version = request.query_params.get("version")
+        workflow = ApprovalWorkflowService().get_workflow_for_request_type(
+            request_type,
+            version=int(version) if version else None,
+            state=request.query_params.get("state"),
+        )
         return Response(
             {"data": workflow},
             status=status.HTTP_200_OK,
@@ -56,9 +61,14 @@ class CreateApprovalWorkflowView(CreateAPIView):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        workflow = serializer.save()
         return Response(
-            {"data": "Approval workflow created successfully"},
+            {
+                "data": "Approval workflow draft created successfully",
+                "workflow_id": workflow.id,
+                "version": workflow.version,
+                "state": workflow.state,
+            },
             status=status.HTTP_201_CREATED,
         )
 
@@ -111,3 +121,39 @@ class UpdateWorkflowTransitionView(UpdateAPIView):
                 {"message": str(e)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+
+class CloneWorkflowView(CreateAPIView):
+    """
+    Clone a workflow edition into a new draft.
+    """
+
+    def create(self, request, *args, **kwargs):
+        workflow = ApprovalWorkflowService().clone_workflow(kwargs.get("workflow_id"))
+        return Response(
+            {
+                "data": "Workflow cloned successfully",
+                "workflow_id": workflow.id,
+                "version": workflow.version,
+                "state": workflow.state,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PublishWorkflowView(CreateAPIView):
+    """
+    Publish a draft workflow. The previous published edition is archived.
+    """
+
+    def create(self, request, *args, **kwargs):
+        workflow = ApprovalWorkflowService().publish_workflow(kwargs.get("workflow_id"))
+        return Response(
+            {
+                "data": "Workflow published successfully",
+                "workflow_id": workflow.id,
+                "version": workflow.version,
+                "state": workflow.state,
+            },
+            status=status.HTTP_200_OK,
+        )

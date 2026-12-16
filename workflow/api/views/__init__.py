@@ -5,6 +5,8 @@ from .workflow_views import (
     CreateActionView,
     CreateWorkflowTransitionView,
     UpdateWorkflowTransitionView,
+    CloneWorkflowView,
+    PublishWorkflowView,
 )
 
 
@@ -15,4 +17,6 @@ __all__ = [
     "CreateActionView",
     "CreateWorkflowTransitionView",
     "UpdateWorkflowTransitionView",
+    "CloneWorkflowView",
+    "PublishWorkflowView",
 ]

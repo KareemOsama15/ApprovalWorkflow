@@ -1,5 +1,5 @@
 from requests.models import RequestType, RequestStatus
-from workflow.models import ApprovelWorkflow
+from workflow.models import ApprovelWorkflow, WorkflowState
 
 
 class CreateRequestsTypesBasedWorkflows:
@@ -38,7 +38,11 @@ class CreateRequestsTypesBasedWorkflows:
 
             _, created = ApprovelWorkflow.objects.get_or_create(
                 request_type=request_type,
-                initial_status=initial_status,
+                version=1,
+                defaults={
+                    "initial_status": initial_status,
+                    "state": WorkflowState.PUBLISHED,
+                },
             )
             if created:
                 print(

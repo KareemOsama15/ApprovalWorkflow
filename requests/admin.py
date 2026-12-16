@@ -40,9 +40,9 @@ class RequestSequenceAdmin(admin.ModelAdmin):
 
 @admin.register(Request)
 class RequestAdmin(admin.ModelAdmin):
-    list_display = ["number", "type", "status", "customer", "created_at"]
+    list_display = ["number", "type", "status", "workflow", "customer", "created_at"]
     search_fields = ["number", "customer__name_en", "customer__name_ar"]
-    list_filter = ["type", "status"]
+    list_filter = ["type", "status", "workflow"]
 
 
 @admin.register(ApprovedProduct)

@@ -1,5 +1,5 @@
 from typing import Dict, Any, Optional
-from workflow.models import Transition
+from workflow.models import Transition, ApprovelWorkflow, WorkflowState
 from rest_framework.exceptions import ValidationError
 from workflow.services.action_service import ActionService
 from workflow.services.approval_workflow_service import ApprovalWorkflowService
@@ -31,19 +31,18 @@ class TransitionService:
 
     def create_workflow_transition(self, data: Dict[str, Any]) -> Transition:
         """
-        Create a workflow transition.
+        Create a transition on a draft workflow.
+        Pass workflow_id, or request_type to target that type's draft.
         """
-        request_type = data.pop("request_type", None)
-        workflow = self.approval_workflow_service.get_workflow(
-            {"request_type__code": request_type}
-        )
-        action = self.action_service.get_action(data.pop("action", None))
+        payload = dict(data)
+        workflow = self._get_editable_workflow(payload)
+        action = self.action_service.get_action(payload.pop("action", None))
         transition = Transition.objects.create(
             workflow=workflow,
-            from_status_id=data.get("from_status"),
-            to_status_id=data.get("to_status"),
+            from_status_id=payload.get("from_status"),
+            to_status_id=payload.get("to_status"),
             action=action,
-            is_final=data.get("is_final"),
+            is_final=payload.get("is_final"),
         )
         return transition
 
@@ -51,11 +50,12 @@ class TransitionService:
         self, data: Dict[str, Any], transition_id: int
     ) -> Transition:
         """
-        Update a workflow transition.
+        Update a transition on a draft workflow.
         """
         transition = self.get_transition({"id": transition_id})
         if not transition:
             raise ValidationError(f"Transition not found for id: {transition_id}")
+        self.approval_workflow_service.assert_workflow_is_draft(transition.workflow)
         transition.action = self.action_service.get_action(data.get("action"))
         transition.from_status_id = data.get("from_status")
         transition.to_status_id = data.get("to_status")
@@ -69,3 +69,24 @@ class TransitionService:
             ]
         )
         return transition
+
+    def _get_editable_workflow(self, data: Dict[str, Any]) -> ApprovelWorkflow:
+        workflow_id = data.pop("workflow_id", None)
+        request_type = data.pop("request_type", None)
+
+        if workflow_id:
+            workflow = self.approval_workflow_service.get_workflow({"id": workflow_id})
+        elif request_type:
+            workflow = self.approval_workflow_service.get_workflow(
+                {
+                    "request_type__code": request_type,
+                    "state": WorkflowState.DRAFT,
+                }
+            )
+        else:
+            raise ValidationError(
+                "workflow_id or request_type is required to create a transition"
+            )
+
+        self.approval_workflow_service.assert_workflow_is_draft(workflow)
+        return workflow

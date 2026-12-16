@@ -6,6 +6,8 @@ from workflow.api.views import (
     CreateWorkflowTransitionView,
     UpdateWorkflowTransitionView,
     CreateApprovalWorkflowView,
+    CloneWorkflowView,
+    PublishWorkflowView,
 )
 
 urlpatterns = [
@@ -38,5 +40,15 @@ urlpatterns = [
         "transition/update/<int:transition_id>",
         UpdateWorkflowTransitionView.as_view(),
         name="update-workflow-transition",
+    ),
+    path(
+        "clone/<int:workflow_id>",
+        CloneWorkflowView.as_view(),
+        name="clone-workflow",
+    ),
+    path(
+        "publish/<int:workflow_id>",
+        PublishWorkflowView.as_view(),
+        name="publish-workflow",
     ),
 ]

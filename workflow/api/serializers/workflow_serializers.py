@@ -1,11 +1,12 @@
 from rest_framework import serializers
 from workflow.models import ApprovelWorkflow, Action
 from requests.models import RequestType
+from workflow.services.approval_workflow_service import ApprovalWorkflowService
 
 
 class CreateApprovalWorkflowSerializer(serializers.ModelSerializer):
     """
-    Create an approval workflow.
+    Create an approval workflow draft.
     """
 
     request_type = serializers.CharField()
@@ -21,6 +22,9 @@ class CreateApprovalWorkflowSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Request type not found")
         attrs["request_type"] = request_type
         return attrs
+
+    def create(self, validated_data):
+        return ApprovalWorkflowService().create_workflow(validated_data)
 
 
 class CreateActionSerializer(serializers.ModelSerializer):

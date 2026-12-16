@@ -29,6 +29,14 @@ class Request(models.Model):
     customer = models.ForeignKey(
         "requests.Customer", on_delete=models.CASCADE, null=True, blank=True
     )
+    workflow = models.ForeignKey(
+        "workflow.ApprovelWorkflow",
+        on_delete=models.PROTECT,
+        related_name="requests",
+        null=True,
+        blank=True,
+        help_text="Pinned workflow edition this request follows until it finishes.",
+    )
     number = models.CharField(max_length=50, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)

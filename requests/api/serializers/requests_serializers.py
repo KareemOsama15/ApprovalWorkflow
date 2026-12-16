@@ -32,7 +32,7 @@ class CreateRequestSerializer(serializers.ModelSerializer):
 
 class CreateRequestApprovalSerializer(serializers.ModelSerializer):
     request = serializers.PrimaryKeyRelatedField(
-        queryset=Request.objects.select_related("type", "status")
+        queryset=Request.objects.select_related("type", "status", "workflow")
     )
     action = serializers.CharField()
 

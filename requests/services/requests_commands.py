@@ -8,7 +8,7 @@ import random
 from workflow.services.action_service import ActionService
 from workflow.services.approval_workflow_service import ApprovalWorkflowService
 from workflow.services.transition_service import TransitionService
-from workflow.models import Action, ApprovelWorkflow
+from workflow.models import Action
 from rest_framework.exceptions import ValidationError
 
 
@@ -23,8 +23,12 @@ class RequestCommands:
     def create_request(self, data: Dict[str, Any]) -> Request:
         with transaction.atomic():
             products = data.pop("products", [])
+            workflow = self.approval_workflow_service.get_published_workflow(
+                data["type"]
+            )
             data["number"] = self._generate_request_number()
-            data["status"] = self.approval_workflow_service.get_initial_status(data["type"])
+            data["workflow"] = workflow
+            data["status"] = workflow.initial_status
             request = Request.objects.create(**data)
             self.create_products(request, products)
             return request
@@ -33,14 +37,15 @@ class RequestCommands:
         request: Request = data["request"]
         action_type: str = data["action"]
 
-        action: Action = ActionService().get_action(action_type)
-        workflow: ApprovelWorkflow = ApprovalWorkflowService().get_workflow(
-            {"request_type": request.type}
-        )
+        if not request.workflow:
+            raise ValidationError(
+                f"Request {request.number} has no pinned workflow edition"
+            )
 
+        action: Action = ActionService().get_action(action_type)
         transition: Optional[Transition] = self.transition_service.get_transition(
             filters={
-                "workflow": workflow,
+                "workflow": request.workflow,
                 "action": action,
                 "from_status": request.status,
             }
@@ -62,7 +67,9 @@ class RequestCommands:
             )
 
     def get_requests(self, filters: Dict[str, Any]) -> QuerySet[Request]:
-        return Request.objects.select_related("type", "status").filter(**filters)
+        return Request.objects.select_related("type", "status", "workflow").filter(
+            **filters
+        )
 
     def update_requests_under_gfsa_review(self) -> None:
         requests = self.get_requests(filters={"status__code": 14})
@@ -72,9 +79,15 @@ class RequestCommands:
             action = "gfsa_action"
             status_id = random.choice([7, 9, 15])
 
+            if not request.workflow:
+                warnings.append(
+                    f"Request {request.number} has no pinned workflow edition"
+                )
+                continue
+
             transition: Optional[Transition] = self.transition_service.get_transition(
                 filters={
-                    "workflow__request_type": request.type,
+                    "workflow": request.workflow,
                     "action__type": action,
                     "from_status": request.status,
                     "to_status__code": status_id,
